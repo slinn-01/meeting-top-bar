@@ -154,7 +154,7 @@ BarWidget {
   }
 
   Timer {
-    interval: Math.max(2, Number(root.setting("rotateSeconds", 6))) * 1000
+    interval: Math.max(2, Number(root.setting("rotateSeconds", 15))) * 1000
     running: root.view.slides.length > 1
     repeat: true
     onTriggered: root.slideIndex = (root.slideIndex + 1) % Math.max(1, root.view.slides.length)

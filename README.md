@@ -3,7 +3,7 @@
 Two Omarchy (Quattro / omarchy-shell) bar widgets fed by one Microsoft Graph poller:
 
 - **`steve.meetings`** (centerBegin, beside the clock): current meeting with a pulsing dot and
-  time left (accent, bold urgent in its last 5m), crossfading every 6s to the next one. The next
+  time left (accent, bold urgent in its last 5m), crossfading every 15s to the next one. The next
   meeting's countdown escalates: dim (>1h) → normal (<1h) → accent (<15m) → bold urgent (<5m);
   while you're in a meeting it stays dim unless it's within 15m. Teams presence "In a call" also
   counts as in-call for ad-hoc calls with no calendar event.
@@ -67,7 +67,7 @@ notices plugin changes but can keep running the old widget code until it restart
 
 ## Widget settings (`shell.json`, via `omarchy bar set <id> <key> <value>`)
 
-- meetings: `soonMinutes` 15, `urgentMinutes` 5, `joinLeadMinutes` 10, `rotateSeconds` 6,
+- meetings: `soonMinutes` 15, `urgentMinutes` 5, `joinLeadMinutes` 10, `rotateSeconds` 15,
   `maxWidth` 380, `showWhenEmpty` true, `calendarCommand`
 - teams-chat: `maxWidth` 600, `dimAfterMinutes` 10, `hideAfterMinutes` 0 (never),
   `pillOpacity` 0.85, `dropdownWidth` 440 (minimum width of the hover list), `teamsCommand`
