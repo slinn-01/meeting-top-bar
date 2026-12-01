@@ -92,6 +92,30 @@ BarWidget {
     Util.execArgv([teams ? "omarchy-launch-webapp" : "xdg-open", web || url])
   }
 
+  // Size for the widest slide, not the one on screen, so rotating between
+  // "current" and "next" is only a crossfade, never a resize of the bar.
+  // Digits measure as "00" (bold, the widest variant) so countdown ticks
+  // like "10m left" -> "9m left" don't nudge it either.
+  function measureText(i) {
+    var s = view.slides[i]
+    return s ? s.text.replace(/\d+/g, "00") : ""
+  }
+  TextMetrics { id: slideMetrics0; font: labelMetricsFont.font; text: root.measureText(0) }
+  TextMetrics { id: slideMetrics1; font: labelMetricsFont.font; text: root.measureText(1) }
+  TextMetrics { id: glyphMetricsA; font: labelMetricsFont.font; text: "●" }
+  TextMetrics { id: glyphMetricsB; font: labelMetricsFont.font; text: "󰃭" }
+  Text {
+    id: labelMetricsFont
+    visible: false
+    font.family: root.bar ? root.bar.fontFamily : Style.font.family
+    font.pixelSize: Style.font.body
+    font.bold: true
+  }
+  readonly property real glyphSlot: Math.ceil(Math.max(glyphMetricsA.advanceWidth, glyphMetricsB.advanceWidth))
+  readonly property real labelSlot: Math.min(
+    Math.ceil(Math.max(slideMetrics0.advanceWidth, slideMetrics1.advanceWidth)),
+    maxLabelWidth - glyphSlot - Style.space(6))
+
   visible: !vertical && (view.slides.length > 0 || (showWhenEmpty && view.status === "none"))
   implicitWidth: visible ? Math.min(maxLabelWidth, content.implicitWidth) + Style.spacing.controlPaddingX * 2 : 0
   implicitHeight: barSize
@@ -155,12 +179,13 @@ BarWidget {
 
     // Live dot while in a meeting/call, calendar glyph otherwise.
     Item {
-      width: glyph.implicitWidth
+      width: root.glyphSlot
       height: glyph.implicitHeight
       anchors.verticalCenter: parent.verticalCenter
 
       Text {
         id: glyph
+        anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.PlainText
         text: root.shown && root.shown.live ? "●" : (root.view.status === "auth" ? "󰀦" : "󰃭")
         color: content.tint
@@ -171,8 +196,9 @@ BarWidget {
         SequentialAnimation on opacity {
           running: root.shown !== null && root.shown.live === true && Style.duration(1) > 0
           loops: Animation.Infinite
-          NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutSine }
-          NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+          // A slow, shallow breath: noticeable at a glance, not in the corner of your eye.
+          NumberAnimation { to: 0.55; duration: 1600; easing.type: Easing.InOutSine }
+          NumberAnimation { to: 1; duration: 1600; easing.type: Easing.InOutSine }
         }
       }
     }
@@ -181,7 +207,7 @@ BarWidget {
       id: label
       textFormat: Text.PlainText
       anchors.verticalCenter: parent.verticalCenter
-      width: Math.min(implicitWidth, root.maxLabelWidth - glyph.implicitWidth - content.spacing)
+      width: root.labelSlot
       text: root.shown ? root.shown.text : ""
       visible: text !== ""
       elide: Text.ElideRight
