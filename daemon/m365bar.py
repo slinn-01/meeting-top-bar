@@ -62,6 +62,7 @@ BOUNDS = {
 MAX_TEXT = 400
 MAX_NAME = 60
 MAX_PAGES = 3
+HTTP_TIMEOUT = 20  # seconds, for Graph and for MSAL's token endpoint calls
 HEARTBEAT = 120  # rewrite unchanged state this often so widgets can judge freshness
 
 
@@ -118,15 +119,20 @@ class Auth:
             cfg["client_id"],
             authority=f"https://login.microsoftonline.com/{cfg['tenant']}",
             token_cache=self.cache,
+            # MSAL's HTTP calls have no timeout by default. A refresh caught by
+            # suspend then blocks forever on a dead socket and the bar is stuck
+            # on stale data / "sign-in needed" until the service restarts.
+            timeout=HTTP_TIMEOUT,
         )
 
     def _save(self):
         if self.cache.has_state_changed:
             write_private(TOKEN_CACHE, self.cache.serialize())
 
-    def token(self) -> str:
+    def token(self, force_refresh: bool = False) -> str:
         accounts = self.app.get_accounts()
-        result = self.app.acquire_token_silent(SCOPES, account=accounts[0]) if accounts else None
+        result = (self.app.acquire_token_silent(SCOPES, account=accounts[0], force_refresh=force_refresh)
+                  if accounts else None)
         self._save()
         if not result or "access_token" not in result:
             raise AuthNeeded((result or {}).get("error_description", "no cached account"))
@@ -165,15 +171,23 @@ class Graph:
     def get(self, url: str, params=None, headers=None) -> dict:
         if not url.startswith(GRAPH + "/"):
             url = GRAPH + url
-        h = {"Authorization": f"Bearer {self.auth.token()}"}
-        h.update(headers or {})
-        r = self.s.get(url, params=params, headers=h, timeout=20)
+        r = self._get(url, params, headers, self.auth.token())
+        if r.status_code == 401:
+            # A cached access token can be revoked before it expires (password
+            # change, session revoked, sleep across a policy change). Get a new
+            # one from the refresh token once before asking for a sign-in.
+            r = self._get(url, params, headers, self.auth.token(force_refresh=True))
         if r.status_code == 401:
             raise AuthNeeded(r.text[:200])
         if r.status_code == 429:
             raise Throttled(int(r.headers.get("Retry-After", "60")))
         r.raise_for_status()
         return r.json()
+
+    def _get(self, url, params, headers, token):
+        h = {"Authorization": f"Bearer {token}"}
+        h.update(headers or {})
+        return self.s.get(url, params=params, headers=h, timeout=HTTP_TIMEOUT)
 
     def items(self, path: str, params=None, headers=None):
         """Yield collection items, following @odata.nextLink up to MAX_PAGES."""

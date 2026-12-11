@@ -37,6 +37,10 @@ or `/run/user/$UID/quickshell/by-pid/<pid>/log.log`.
   Keep every `Text` at `textFormat: Text.PlainText`; launch URLs only through
   `Util.execArgv([...])` after the host allowlist (`safeJoin`, the Teams chat regex), never
   through a shell string.
+- **Every network call needs a timeout, MSAL's included.** MSAL has none by default; a
+  token refresh caught by suspend hung the daemon for 13h on a dead socket (bar stuck on
+  "sign-in needed" even after a fresh `m365bar login`). `HTTP_TIMEOUT` covers Graph and MSAL.
+  A stuck daemon shows as no journal lines and one thread in `wait_woken`.
 - **Don't drive the user's mouse/keyboard for UI tests**; they may be on a live call. Add
   temporary `console.log`, ask them to hover/click, then read the shell log.
 - Commits to this public repo use the repo-local git identity (personal address). Never a
